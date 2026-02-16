@@ -11,11 +11,33 @@ app.use(express.json());
 let todos = [];
 let nextId = 1;
 
+// ── Helpers ──────────────────────────────────────────────────────────
+function resetStore() {
+  todos = [];
+  nextId = 1;
+}
+
 // ── Routes ─────────────────────────────────────────────────────────
 
-// GET /api/todos – list all todos
-app.get("/api/todos", (_req, res) => {
+// GET /api/todos – list all todos (supports ?completed=true|false filtering)
+app.get("/api/todos", (req, res) => {
+  const { completed } = req.query;
+
+  if (completed === "true") {
+    return res.json(todos.filter((t) => t.completed));
+  }
+  if (completed === "false") {
+    return res.json(todos.filter((t) => !t.completed));
+  }
+
   res.json(todos);
+});
+
+// GET /api/todos/stats – return counts
+app.get("/api/todos/stats", (_req, res) => {
+  const total = todos.length;
+  const completedCount = todos.filter((t) => t.completed).length;
+  res.json({ total, completed: completedCount, incomplete: total - completedCount });
 });
 
 // POST /api/todos – create a new todo
@@ -24,6 +46,10 @@ app.post("/api/todos", (req, res) => {
 
   if (!title || typeof title !== "string" || !title.trim()) {
     return res.status(400).json({ error: "title is required" });
+  }
+
+  if (title.trim().length > 200) {
+    return res.status(400).json({ error: "title must be under 200 characters" });
   }
 
   const todo = { id: nextId++, title: title.trim(), completed: false };
@@ -43,6 +69,9 @@ app.put("/api/todos/:id", (req, res) => {
   if (req.body.title !== undefined) {
     if (typeof req.body.title !== "string" || !req.body.title.trim()) {
       return res.status(400).json({ error: "title must be a non-empty string" });
+    }
+    if (req.body.title.trim().length > 200) {
+      return res.status(400).json({ error: "title must be under 200 characters" });
     }
     todo.title = req.body.title.trim();
   }
@@ -68,6 +97,10 @@ app.delete("/api/todos/:id", (req, res) => {
 });
 
 // ── Start ──────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`Backend running at http://localhost:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Backend running at http://localhost:${PORT}`);
+  });
+}
+
+module.exports = { app, resetStore };
